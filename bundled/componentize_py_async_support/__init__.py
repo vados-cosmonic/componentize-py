@@ -474,9 +474,13 @@ def _poll(future_state: _FutureState) -> int:
 
         return _CallbackCode.EXIT
     else:
-        waitable_set = future_state.waitable_set
-        assert waitable_set is not None
         _thread_local.state = future_state
+        waitable_set = future_state.waitable_set
+        if waitable_set is None:
+            # The task's pending work awaits only Python futures, which
+            # another task may resolve; nothing the host can signal will wake
+            # it, so yield and poll again.
+            return _CallbackCode.YIELD
         return _CallbackCode.WAIT | (waitable_set << 4)
 
 def callback(event0: int, event1: int, event2: int) -> int:
